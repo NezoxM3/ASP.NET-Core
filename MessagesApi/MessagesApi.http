@@ -1,21 +1,117 @@
 @baseUrl = http://localhost:5000
 
+###
+# @name register
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "student@example.com",
+  "password": "secret123"
+}
+
+###
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "student@example.com",
+  "password": "secret123"
+}
+
+###
+POST {{baseUrl}}/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "not-an-email",
+  "password": "123"
+}
+
+###
+# @name login
+POST {{baseUrl}}/api/auth/token
+Content-Type: application/json
+
+{
+  "email": "student@example.com",
+  "password": "secret123"
+}
+
+###
+POST {{baseUrl}}/api/auth/token
+Content-Type: application/json
+
+{
+  "email": "student@example.com",
+  "password": "wrong-password"
+}
+
+###
+POST {{baseUrl}}/api/messages
+Content-Type: application/json
+
+{
+  "from": "student@example.com",
+  "text": "Повідомлення без токена"
+}
+
+###
+POST {{baseUrl}}/api/messages
+Content-Type: application/json
+Authorization: Bearer 0000000000000000
+
+{
+  "from": "student@example.com",
+  "text": "Повідомлення з вигаданим токеном"
+}
+
+###
+POST {{baseUrl}}/api/messages
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "from": "student@example.com",
+  "text": "Моє перше повідомлення"
+}
+
+###
+POST {{baseUrl}}/api/messages
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "from": "anna@example.com",
+  "text": "Спроба написати від імені іншого"
+}
+
+###
+POST {{baseUrl}}/api/messages
+Content-Type: application/json
+Authorization: Bearer {{login.response.body.$.token}}
+
+{
+  "text": "Без відправника"
+}
+
+###
 GET {{baseUrl}}/api/messages
 
+###
 GET {{baseUrl}}/api/messages/1
 
+###
 GET {{baseUrl}}/api/messages/999
 
-GET {{baseUrl}}/api/messages/by-sender?address=anna@example.com
+###
+GET {{baseUrl}}/api/messages/by-sender?address=student@example.com
 
-GET {{baseUrl}}/api/messages/by-sender?address=nobody@example.com
-
+###
 GET {{baseUrl}}/api/messages/by-sender
 
+###
 DELETE {{baseUrl}}/api/messages/2
 
-GET {{baseUrl}}/api/messages/2
-
+###
 DELETE {{baseUrl}}/api/messages/2
-
-GET {{baseUrl}}/api/messages
