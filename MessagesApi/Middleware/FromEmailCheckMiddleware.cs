@@ -1,17 +1,16 @@
+using System.Security.Claims;
 using System.Text.Json;
 using MessagesApi.Services;
 
 namespace MessagesApi.Middleware;
 
-public class SendAuthMiddleware
+public class FromEmailCheckMiddleware
 {
     private readonly RequestDelegate _next;
-    private readonly TokenService _tokens;
 
-    public SendAuthMiddleware(RequestDelegate next, TokenService tokens)
+    public FromEmailCheckMiddleware(RequestDelegate next)
     {
         _next = next;
-        _tokens = tokens;
     }
 
     public async Task InvokeAsync(HttpContext context)
@@ -22,9 +21,8 @@ public class SendAuthMiddleware
             return;
         }
 
-        var token = GetBearerToken(context.Request);
-        var tokenEmail = token == null ? null : _tokens.GetEmail(token);
-        if (tokenEmail == null)
+        var userEmail = context.User.FindFirst(ClaimTypes.Email)?.Value;
+        if (context.User.Identity?.IsAuthenticated != true || userEmail == null)
         {
             await Reject(context, StatusCodes.Status401Unauthorized,
                 "Потрібен дійсний токен у заголовку Authorization: Bearer <токен>");
@@ -50,10 +48,10 @@ public class SendAuthMiddleware
             return;
         }
 
-        if (SenderStore.Normalize(from) != tokenEmail)
+        if (SenderStore.Normalize(from) != userEmail)
         {
             await Reject(context, StatusCodes.Status403Forbidden,
-                "Поле from має збігатися з поштою, указаною при реєстрації");
+                "Поле from має збігатися з email користувача, який робить запит");
             return;
         }
 
@@ -66,17 +64,6 @@ public class SendAuthMiddleware
         return HttpMethods.IsPost(request.Method)
                && string.Equals(path, "/api/messages",
                    StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static string? GetBearerToken(HttpRequest request)
-    {
-        const string prefix = "Bearer ";
-        var header = request.Headers.Authorization.ToString();
-        if (!header.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
-        {
-            return null;
-        }
-        return header[prefix.Length..].Trim();
     }
 
     private static async Task<string?> ReadFromAsync(HttpRequest request)
@@ -92,8 +79,7 @@ public class SendAuthMiddleware
 
         foreach (var property in doc.RootElement.EnumerateObject())
         {
-            if (property.NameEquals("from") ||
-                string.Equals(property.Name, "from",
+            if (string.Equals(property.Name, "from",
                     StringComparison.OrdinalIgnoreCase))
             {
                 return property.Value.ValueKind == JsonValueKind.String

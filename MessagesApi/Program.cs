@@ -10,7 +10,9 @@ builder.Services.AddSingleton<TokenService>();
 
 var app = builder.Build();
 
-app.UseMiddleware<SendAuthMiddleware>();
+app.UseMiddleware<UserAuthorizationByTokenMiddleware>();
+
+app.UseMiddleware<FromEmailCheckMiddleware>();
 
 app.MapControllers();
 
