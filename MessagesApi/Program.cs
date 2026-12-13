@@ -1,4 +1,5 @@
 using System.Reflection;
+using AutoMapper;
 using MessagesApi.Middleware;
 using MessagesApi.Services;
 using Microsoft.OpenApi.Models;
@@ -9,6 +10,8 @@ builder.Services.AddControllers();
 builder.Services.AddSingleton<MessageStore>();
 builder.Services.AddSingleton<SenderStore>();
 builder.Services.AddSingleton<TokenService>();
+builder.Services.AddSingleton<OrderStore>();
+builder.Services.AddAutoMapper(typeof(Program));
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -48,6 +51,12 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    scope.ServiceProvider.GetRequiredService<IMapper>()
+        .ConfigurationProvider.AssertConfigurationIsValid();
+}
 
 app.UseSwagger();
 app.UseSwaggerUI();
