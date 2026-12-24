@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("MessagesApi")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+ee83f116da21ae3e8d26b47884f30178a91cd7ac")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+147b194c39226f358756d4707bd4272395e036f3")]
 [assembly: System.Reflection.AssemblyProductAttribute("MessagesApi")]
 [assembly: System.Reflection.AssemblyTitleAttribute("MessagesApi")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

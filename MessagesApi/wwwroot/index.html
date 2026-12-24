@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Категорії</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 0; background: #f4f5f7; color: #222; }
+    main { max-width: 820px; margin: 32px auto; padding: 0 16px; }
+    h1 { margin-top: 0; }
+    form { display: flex; gap: 8px; margin-bottom: 8px; }
+    input { flex: 1; padding: 8px 10px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; }
+    button { padding: 8px 12px; font-size: 14px; border: 1px solid #888; border-radius: 6px; background: #fff; cursor: pointer; }
+    button:hover:not(:disabled) { background: #eee; }
+    button:disabled { opacity: .5; cursor: default; }
+    button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+    button.primary:hover { background: #1d4ed8; }
+    button.danger { color: #b91c1c; border-color: #b91c1c; }
+    button.link { border: none; background: none; padding: 0; font-weight: 600; font-size: inherit; }
+    #message { min-height: 22px; margin: 4px 0 12px; }
+    #message.error { color: #b91c1c; }
+    #message.ok { color: #15803d; }
+    table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
+    th { background: #eef0f3; }
+    td.actions { white-space: nowrap; display: flex; gap: 6px; }
+    td.empty { text-align: center; color: #666; }
+    nav { display: flex; align-items: center; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
+    nav .info { margin-left: auto; color: #555; font-size: 13px; }
+    nav button.current { background: #2563eb; border-color: #2563eb; color: #fff; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Категорії</h1>
+
+  <form id="form">
+    <input id="name" maxlength="100" placeholder="Назва категорії" autocomplete="off" required>
+    <button id="saveBtn" class="primary" type="submit">Додати</button>
+    <button id="cancelBtn" type="button" hidden>Скасувати</button>
+  </form>
+  <div id="message" role="status"></div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>Id</th>
+        <th><button id="sortBtn" class="link" type="button" title="Змінити напрям сортування">Назва ▲</button></th>
+        <th>Створено</th>
+        <th>Оновлено</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <nav id="pager"></nav>
+</main>
+
+<script>
+  const API = '/api/categories';
+
+  const state = { page: 1, sort: 'asc', editingId: null };
+
+  const form = document.getElementById('form');
+  const nameInput = document.getElementById('name');
+  const saveBtn = document.getElementById('saveBtn');
+  const cancelBtn = document.getElementById('cancelBtn');
+  const message = document.getElementById('message');
+  const rows = document.getElementById('rows');
+  const pager = document.getElementById('pager');
+  const sortBtn = document.getElementById('sortBtn');
+
+  function showMessage(text, isError) {
+    message.textContent = text;
+    message.className = text ? (isError ? 'error' : 'ok') : '';
+  }
+
+  async function errorText(res) {
+    try {
+      const body = await res.json();
+      if (body.error) return body.error;
+      if (body.errors) return Object.values(body.errors).flat().join(' ');
+      if (body.title) return body.title;
+    } catch {}
+    return 'Помилка ' + res.status;
+  }
+
+  function formatDate(value) {
+    return new Date(value).toLocaleString('uk-UA');
+  }
+
+  function cell(text) {
+    const td = document.createElement('td');
+    td.textContent = text;
+    return td;
+  }
+
+  function button(text, onClick, className) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = text;
+    if (className) b.className = className;
+    b.addEventListener('click', onClick);
+    return b;
+  }
+
+  async function load() {
+    try {
+      const res = await fetch(`${API}?page=${state.page}&sort=${state.sort}`);
+      if (!res.ok) { showMessage(await errorText(res), true); return; }
+      const data = await res.json();
+      state.page = data.page;
+      render(data);
+    } catch {
+      showMessage('Не вдалося з\u2019єднатися з сервером', true);
+    }
+  }
+
+  function render(data) {
+    rows.replaceChildren();
+
+    if (data.items.length === 0) {
+      const tr = document.createElement('tr');
+      const td = cell('Категорій поки немає');
+      td.colSpan = 5;
+      td.className = 'empty';
+      tr.append(td);
+      rows.append(tr);
+    }
+
+    for (const c of data.items) {
+      const tr = document.createElement('tr');
+      tr.append(cell(c.id), cell(c.name), cell(formatDate(c.createdAt)), cell(formatDate(c.updatedAt)));
+
+      const actions = document.createElement('td');
+      actions.className = 'actions';
+      actions.append(
+        button('Редагувати', () => startEdit(c)),
+        button('Видалити', () => remove(c), 'danger')
+      );
+      tr.append(actions);
+      rows.append(tr);
+    }
+
+    sortBtn.textContent = 'Назва ' + (state.sort === 'asc' ? '▲' : '▼');
+    renderPager(data);
+  }
+
+  function renderPager(data) {
+    pager.replaceChildren();
+
+    const prev = button('‹ Попередня', () => goTo(data.page - 1));
+    prev.disabled = data.page <= 1;
+    pager.append(prev);
+
+    for (let p = 1; p <= data.totalPages; p++) {
+      const b = button(String(p), () => goTo(p), p === data.page ? 'current' : '');
+      pager.append(b);
+    }
+
+    const next = button('Наступна ›', () => goTo(data.page + 1));
+    next.disabled = data.page >= data.totalPages;
+    pager.append(next);
+
+    const info = document.createElement('span');
+    info.className = 'info';
+    info.textContent = `Сторінка ${data.page} з ${data.totalPages}, усього: ${data.totalCount}`;
+    pager.append(info);
+  }
+
+  function goTo(page) {
+    state.page = page;
+    load();
+  }
+
+  function startEdit(category) {
+    state.editingId = category.id;
+    nameInput.value = category.name;
+    saveBtn.textContent = 'Зберегти';
+    cancelBtn.hidden = false;
+    showMessage('', false);
+    nameInput.focus();
+  }
+
+  function resetForm() {
+    state.editingId = null;
+    nameInput.value = '';
+    saveBtn.textContent = 'Додати';
+    cancelBtn.hidden = true;
+  }
+
+  async function remove(category) {
+    if (!confirm(`Видалити категорію "${category.name}"?`)) return;
+
+    const res = await fetch(`${API}/${category.id}`, { method: 'DELETE' });
+    if (!res.ok) { showMessage(await errorText(res), true); return; }
+
+    if (state.editingId === category.id) resetForm();
+    showMessage('Категорію видалено', false);
+    await load();
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const editing = state.editingId !== null;
+    const res = await fetch(editing ? `${API}/${state.editingId}` : API, {
+      method: editing ? 'PUT' : 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: nameInput.value.trim() })
+    });
+
+    if (!res.ok) { showMessage(await errorText(res), true); return; }
+
+    resetForm();
+    showMessage(editing ? 'Зміни збережено' : 'Категорію додано', false);
+    await load();
+  });
+
+  cancelBtn.addEventListener('click', () => { resetForm(); showMessage('', false); });
+
+  sortBtn.addEventListener('click', () => {
+    state.sort = state.sort === 'asc' ? 'desc' : 'asc';
+    state.page = 1;
+    load();
+  });
+
+  load();
+</script>
+</body>
+</html>

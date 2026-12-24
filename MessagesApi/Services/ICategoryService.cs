@@ -1,0 +1,16 @@
+using MessagesApi.Models;
+
+namespace MessagesApi.Services;
+
+public interface ICategoryService
+{
+    Task<PagedResult<Category>> GetPageAsync(int page, bool descending);
+
+    Task<Category?> GetByIdAsync(int id);
+
+    Task<Category> CreateAsync(string name);
+
+    Task<Category?> UpdateAsync(int id, string name);
+
+    Task<bool> DeleteAsync(int id);
+}

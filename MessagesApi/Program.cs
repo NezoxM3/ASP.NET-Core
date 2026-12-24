@@ -1,16 +1,23 @@
 using System.Reflection;
 using AutoMapper;
+using MessagesApi.Data;
 using MessagesApi.Middleware;
+using MessagesApi.Repositories;
 using MessagesApi.Services;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 builder.Services.AddSingleton<MessageStore>();
-builder.Services.AddSingleton<SenderStore>();
-builder.Services.AddSingleton<TokenService>();
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddScoped<SenderStore>();
+builder.Services.AddScoped<TokenService>();
 builder.Services.AddSingleton<OrderStore>();
+builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
+builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddAutoMapper(typeof(Program));
 
 builder.Services.AddEndpointsApiExplorer();
@@ -60,6 +67,9 @@ using (var scope = app.Services.CreateScope())
 
 app.UseSwagger();
 app.UseSwaggerUI();
+
+app.UseDefaultFiles();
+app.UseStaticFiles();
 
 app.UseMiddleware<UserAuthorizationByTokenMiddleware>();
 
