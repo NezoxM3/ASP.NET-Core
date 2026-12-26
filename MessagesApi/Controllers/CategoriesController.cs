@@ -19,10 +19,12 @@ public class CategoriesController : ControllerBase
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<Category>), StatusCodes.Status200OK)]
     public async Task<ActionResult<PagedResult<Category>>> GetPage(
-        [FromQuery] int page = 1, [FromQuery] string sort = "asc")
+        [FromQuery] int page = 1,
+        [FromQuery] string sort = "asc",
+        [FromQuery] string? search = null)
     {
         var descending = string.Equals(sort, "desc", StringComparison.OrdinalIgnoreCase);
-        return Ok(await _service.GetPageAsync(page, descending));
+        return Ok(await _service.GetPageAsync(page, descending, search));
     }
 
     [HttpGet("{id:int}")]

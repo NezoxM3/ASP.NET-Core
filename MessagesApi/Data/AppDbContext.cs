@@ -1,4 +1,5 @@
 using MessagesApi.Models;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
@@ -8,6 +9,13 @@ public class AppDbContext : DbContext
 {
     public AppDbContext(DbContextOptions<AppDbContext> options) : base(options)
     {
+        if (Database.GetDbConnection() is SqliteConnection sqlite)
+        {
+            sqlite.CreateFunction(
+                "lower_uk",
+                (string? value) => value?.ToLowerInvariant(),
+                isDeterministic: true);
+        }
     }
 
     public DbSet<Sender> Senders => Set<Sender>();
@@ -15,6 +23,9 @@ public class AppDbContext : DbContext
     public DbSet<AuthToken> Tokens => Set<AuthToken>();
 
     public DbSet<Category> Categories => Set<Category>();
+
+    [DbFunction("lower_uk", IsBuiltIn = true)]
+    public static string LowerUk(string value) => throw new NotSupportedException();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

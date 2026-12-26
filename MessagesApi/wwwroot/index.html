@@ -20,6 +20,8 @@
     #message { min-height: 22px; margin: 4px 0 12px; }
     #message.error { color: #b91c1c; }
     #message.ok { color: #15803d; }
+    .toolbar { margin-bottom: 10px; }
+    .toolbar input { width: 100%; box-sizing: border-box; }
     table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; }
     th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
     th { background: #eef0f3; }
@@ -41,6 +43,10 @@
   </form>
   <div id="message" role="status"></div>
 
+  <div class="toolbar">
+    <input id="search" type="search" placeholder="Пошук за назвою…" autocomplete="off">
+  </div>
+
   <table>
     <thead>
       <tr>
@@ -60,16 +66,20 @@
 <script>
   const API = '/api/categories';
 
-  const state = { page: 1, sort: 'asc', editingId: null };
+  const state = { page: 1, sort: 'asc', search: '', editingId: null };
 
   const form = document.getElementById('form');
   const nameInput = document.getElementById('name');
   const saveBtn = document.getElementById('saveBtn');
   const cancelBtn = document.getElementById('cancelBtn');
   const message = document.getElementById('message');
+  const searchInput = document.getElementById('search');
   const rows = document.getElementById('rows');
   const pager = document.getElementById('pager');
   const sortBtn = document.getElementById('sortBtn');
+
+  let loadCounter = 0;
+  let searchTimer = null;
 
   function showMessage(text, isError) {
     message.textContent = text;
@@ -82,7 +92,7 @@
       if (body.error) return body.error;
       if (body.errors) return Object.values(body.errors).flat().join(' ');
       if (body.title) return body.title;
-    } catch {}
+    } catch { /* тіло не JSON */ }
     return 'Помилка ' + res.status;
   }
 
@@ -106,10 +116,18 @@
   }
 
   async function load() {
+    const myId = ++loadCounter;
     try {
-      const res = await fetch(`${API}?page=${state.page}&sort=${state.sort}`);
+      const params = new URLSearchParams({ page: state.page, sort: state.sort });
+      if (state.search) params.set('search', state.search);
+
+      const res = await fetch(`${API}?${params}`);
+      if (myId !== loadCounter) return;
       if (!res.ok) { showMessage(await errorText(res), true); return; }
+
       const data = await res.json();
+      if (myId !== loadCounter) return;
+
       state.page = data.page;
       render(data);
     } catch {
@@ -122,7 +140,7 @@
 
     if (data.items.length === 0) {
       const tr = document.createElement('tr');
-      const td = cell('Категорій поки немає');
+      const td = cell(state.search ? 'Нічого не знайдено' : 'Категорій поки немає');
       td.colSpan = 5;
       td.className = 'empty';
       tr.append(td);
@@ -155,8 +173,7 @@
     pager.append(prev);
 
     for (let p = 1; p <= data.totalPages; p++) {
-      const b = button(String(p), () => goTo(p), p === data.page ? 'current' : '');
-      pager.append(b);
+      pager.append(button(String(p), () => goTo(p), p === data.page ? 'current' : ''));
     }
 
     const next = button('Наступна ›', () => goTo(data.page + 1));
@@ -165,7 +182,7 @@
 
     const info = document.createElement('span');
     info.className = 'info';
-    info.textContent = `Сторінка ${data.page} з ${data.totalPages}, усього: ${data.totalCount}`;
+    info.textContent = `Сторінка ${data.page} з ${data.totalPages}, знайдено: ${data.totalCount}`;
     pager.append(info);
   }
 
@@ -224,6 +241,15 @@
     state.sort = state.sort === 'asc' ? 'desc' : 'asc';
     state.page = 1;
     load();
+  });
+
+  searchInput.addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(() => {
+      state.search = searchInput.value.trim();
+      state.page = 1;
+      load();
+    }, 300);
   });
 
   load();

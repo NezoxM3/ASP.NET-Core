@@ -4,7 +4,7 @@ namespace MessagesApi.Services;
 
 public interface ICategoryService
 {
-    Task<PagedResult<Category>> GetPageAsync(int page, bool descending);
+    Task<PagedResult<Category>> GetPageAsync(int page, bool descending, string? search);
 
     Task<Category?> GetByIdAsync(int id);
 

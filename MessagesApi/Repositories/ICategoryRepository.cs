@@ -4,10 +4,10 @@ namespace MessagesApi.Repositories;
 
 public interface ICategoryRepository
 {
-    Task<(List<Category> Items, int TotalCount)> GetPageAsync(
-        int page, int pageSize, bool descending);
+    Task<List<Category>> GetPageAsync(
+        int page, int pageSize, bool descending, string? search);
 
-    Task<int> CountAsync();
+    Task<int> CountAsync(string? search);
 
     Task<Category?> GetByIdAsync(int id);
 

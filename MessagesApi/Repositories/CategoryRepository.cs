@@ -13,27 +13,37 @@ public class CategoryRepository : ICategoryRepository
         _db = db;
     }
 
-    public async Task<(List<Category> Items, int TotalCount)> GetPageAsync(
-        int page, int pageSize, bool descending)
+    private IQueryable<Category> Filter(string? search)
     {
         var query = _db.Categories.AsNoTracking();
-        var total = await query.CountAsync();
+
+        if (!string.IsNullOrEmpty(search))
+        {
+            var term = search.ToLowerInvariant();
+            query = query.Where(c => AppDbContext.LowerUk(c.Name).Contains(term));
+        }
+
+        return query;
+    }
+
+    public Task<int> CountAsync(string? search)
+    {
+        return Filter(search).CountAsync();
+    }
+
+    public Task<List<Category>> GetPageAsync(
+        int page, int pageSize, bool descending, string? search)
+    {
+        var query = Filter(search);
 
         var ordered = descending
-            ? query.OrderByDescending(c => c.Name).ThenBy(c => c.Id)
-            : query.OrderBy(c => c.Name).ThenBy(c => c.Id);
+            ? query.OrderByDescending(c => AppDbContext.LowerUk(c.Name)).ThenBy(c => c.Id)
+            : query.OrderBy(c => AppDbContext.LowerUk(c.Name)).ThenBy(c => c.Id);
 
-        var items = await ordered
+        return ordered
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync();
-
-        return (items, total);
-    }
-
-    public Task<int> CountAsync()
-    {
-        return _db.Categories.CountAsync();
     }
 
     public Task<Category?> GetByIdAsync(int id)

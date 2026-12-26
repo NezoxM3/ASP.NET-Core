@@ -14,21 +14,24 @@ public class CategoryService : ICategoryService
         _repository = repository;
     }
 
-    public async Task<PagedResult<Category>> GetPageAsync(int page, bool descending)
+    public async Task<PagedResult<Category>> GetPageAsync(
+        int page, bool descending, string? search)
     {
-        var total = await _repository.CountAsync();
+        search = string.IsNullOrWhiteSpace(search) ? null : search.Trim();
+
+        var total = await _repository.CountAsync(search);
         var totalPages = Math.Max(1, (int)Math.Ceiling(total / (double)PageSize));
 
         page = Math.Clamp(page, 1, totalPages);
 
-        var (items, totalCount) = await _repository.GetPageAsync(page, PageSize, descending);
+        var items = await _repository.GetPageAsync(page, PageSize, descending, search);
 
         return new PagedResult<Category>
         {
             Items = items,
             Page = page,
             PageSize = PageSize,
-            TotalCount = totalCount,
+            TotalCount = total,
             TotalPages = totalPages
         };
     }
