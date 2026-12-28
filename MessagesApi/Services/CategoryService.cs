@@ -8,10 +8,12 @@ public class CategoryService : ICategoryService
     public const int PageSize = 5;
 
     private readonly ICategoryRepository _repository;
+    private readonly IImageStorage _storage;
 
-    public CategoryService(ICategoryRepository repository)
+    public CategoryService(ICategoryRepository repository, IImageStorage storage)
     {
         _repository = repository;
+        _storage = storage;
     }
 
     public async Task<PagedResult<Category>> GetPageAsync(
@@ -67,6 +69,38 @@ public class CategoryService : ICategoryService
         return category;
     }
 
+    public async Task<Category?> SetImageAsync(int id, Stream content, string fileName)
+    {
+        var category = await _repository.GetByIdAsync(id);
+        if (category == null)
+        {
+            return null;
+        }
+
+        var oldPath = category.ImagePath;
+
+        var newPath = await _storage.SaveAsync(content, fileName);
+
+        try
+        {
+            category.ImagePath = newPath;
+            category.UpdatedAt = DateTime.UtcNow;
+            await _repository.UpdateAsync(category);
+        }
+        catch
+        {
+            _storage.Delete(newPath);
+            throw;
+        }
+
+        if (oldPath != null)
+        {
+            _storage.Delete(oldPath);
+        }
+
+        return category;
+    }
+
     public async Task<bool> DeleteAsync(int id)
     {
         var category = await _repository.GetByIdAsync(id);
@@ -75,7 +109,15 @@ public class CategoryService : ICategoryService
             return false;
         }
 
+        var imagePath = category.ImagePath;
+
         await _repository.DeleteAsync(category);
+
+        if (imagePath != null)
+        {
+            _storage.Delete(imagePath);
+        }
+
         return true;
     }
 }

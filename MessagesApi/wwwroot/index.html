@@ -6,7 +6,7 @@
   <title>Категорії</title>
   <style>
     body { font-family: system-ui, sans-serif; margin: 0; background: #f4f5f7; color: #222; }
-    main { max-width: 820px; margin: 32px auto; padding: 0 16px; }
+    main { max-width: 980px; margin: 32px auto; padding: 0 16px; }
     h1 { margin-top: 0; }
     form { display: flex; gap: 8px; margin-bottom: 8px; }
     input { flex: 1; padding: 8px 10px; font-size: 15px; border: 1px solid #bbb; border-radius: 6px; }
@@ -23,10 +23,12 @@
     .toolbar { margin-bottom: 10px; }
     .toolbar input { width: 100%; box-sizing: border-box; }
     table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 8px; overflow: hidden; }
-    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; font-size: 14px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid #e5e7eb; font-size: 14px; vertical-align: middle; }
     th { background: #eef0f3; }
-    td.actions { white-space: nowrap; display: flex; gap: 6px; }
+    td.actions div { display: flex; gap: 6px; flex-wrap: wrap; }
     td.empty { text-align: center; color: #666; }
+    img.thumb { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; display: block; background: #eee; }
+    .noimage { color: #999; }
     nav { display: flex; align-items: center; gap: 6px; margin-top: 14px; flex-wrap: wrap; }
     nav .info { margin-left: auto; color: #555; font-size: 13px; }
     nav button.current { background: #2563eb; border-color: #2563eb; color: #fff; }
@@ -52,6 +54,7 @@
       <tr>
         <th>Id</th>
         <th><button id="sortBtn" class="link" type="button" title="Змінити напрям сортування">Назва ▲</button></th>
+        <th>Зображення</th>
         <th>Створено</th>
         <th>Оновлено</th>
         <th></th>
@@ -61,12 +64,15 @@
   </table>
 
   <nav id="pager"></nav>
+
+  <input id="fileInput" type="file" accept=".jpg,.jpeg,.png,.gif,.webp,image/*" hidden>
 </main>
 
 <script>
   const API = '/api/categories';
+  const MAX_IMAGE_SIZE = 5 * 1024 * 1024;
 
-  const state = { page: 1, sort: 'asc', search: '', editingId: null };
+  const state = { page: 1, sort: 'asc', search: '', editingId: null, imageCategoryId: null };
 
   const form = document.getElementById('form');
   const nameInput = document.getElementById('name');
@@ -77,6 +83,7 @@
   const rows = document.getElementById('rows');
   const pager = document.getElementById('pager');
   const sortBtn = document.getElementById('sortBtn');
+  const fileInput = document.getElementById('fileInput');
 
   let loadCounter = 0;
   let searchTimer = null;
@@ -92,7 +99,7 @@
       if (body.error) return body.error;
       if (body.errors) return Object.values(body.errors).flat().join(' ');
       if (body.title) return body.title;
-    } catch { /* тіло не JSON */ }
+    } catch {}
     return 'Помилка ' + res.status;
   }
 
@@ -103,6 +110,23 @@
   function cell(text) {
     const td = document.createElement('td');
     td.textContent = text;
+    return td;
+  }
+
+  function imageCell(category) {
+    const td = document.createElement('td');
+    if (category.imagePath) {
+      const img = document.createElement('img');
+      img.className = 'thumb';
+      img.src = category.imagePath;
+      img.alt = category.name;
+      td.append(img);
+    } else {
+      const span = document.createElement('span');
+      span.className = 'noimage';
+      span.textContent = 'немає';
+      td.append(span);
+    }
     return td;
   }
 
@@ -141,7 +165,7 @@
     if (data.items.length === 0) {
       const tr = document.createElement('tr');
       const td = cell(state.search ? 'Нічого не знайдено' : 'Категорій поки немає');
-      td.colSpan = 5;
+      td.colSpan = 6;
       td.className = 'empty';
       tr.append(td);
       rows.append(tr);
@@ -149,14 +173,17 @@
 
     for (const c of data.items) {
       const tr = document.createElement('tr');
-      tr.append(cell(c.id), cell(c.name), cell(formatDate(c.createdAt)), cell(formatDate(c.updatedAt)));
+      tr.append(cell(c.id), cell(c.name), imageCell(c), cell(formatDate(c.createdAt)), cell(formatDate(c.updatedAt)));
 
       const actions = document.createElement('td');
       actions.className = 'actions';
-      actions.append(
+      const box = document.createElement('div');
+      box.append(
+        button(c.imagePath ? 'Змінити фото' : 'Додати фото', () => chooseImage(c)),
         button('Редагувати', () => startEdit(c)),
         button('Видалити', () => remove(c), 'danger')
       );
+      actions.append(box);
       tr.append(actions);
       rows.append(tr);
     }
@@ -190,6 +217,32 @@
     state.page = page;
     load();
   }
+
+  function chooseImage(category) {
+    state.imageCategoryId = category.id;
+    fileInput.click();
+  }
+
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files[0];
+    const id = state.imageCategoryId;
+    fileInput.value = '';
+    if (!file || id === null) return;
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      showMessage('Файл завеликий: максимум 5 МБ', true);
+      return;
+    }
+
+    const data = new FormData();
+    data.append('file', file);
+
+    const res = await fetch(`${API}/${id}/image`, { method: 'POST', body: data });
+    if (!res.ok) { showMessage(await errorText(res), true); return; }
+
+    showMessage('Зображення збережено', false);
+    await load();
+  });
 
   function startEdit(category) {
     state.editingId = category.id;

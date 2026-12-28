@@ -12,5 +12,7 @@ public interface ICategoryService
 
     Task<Category?> UpdateAsync(int id, string name);
 
+    Task<Category?> SetImageAsync(int id, Stream content, string fileName);
+
     Task<bool> DeleteAsync(int id);
 }

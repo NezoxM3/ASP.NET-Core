@@ -9,6 +9,10 @@ namespace MessagesApi.Controllers;
 [Produces("application/json")]
 public class CategoriesController : ControllerBase
 {
+    private static readonly string[] AllowedExtensions = { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
+
+    private const long MaxImageSize = 5 * 1024 * 1024;
+
     private readonly ICategoryService _service;
 
     public CategoriesController(ICategoryService service)
@@ -62,6 +66,45 @@ public class CategoriesController : ControllerBase
         [FromRoute] int id, [FromBody] CategoryRequest request)
     {
         var category = await _service.UpdateAsync(id, request.Name);
+        if (category == null)
+        {
+            return NotFound(new ErrorResponse
+            {
+                Error = $"Категорію з id={id} не знайдено"
+            });
+        }
+        return Ok(category);
+    }
+
+    [HttpPost("{id:int}/image")]
+    [Consumes("multipart/form-data")]
+    [ProducesResponseType(typeof(Category), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<Category>> SetImage(
+        [FromRoute] int id, [FromForm] IFormFile? file)
+    {
+        if (file == null || file.Length == 0)
+        {
+            return BadRequest(new ErrorResponse { Error = "Оберіть файл зображення" });
+        }
+
+        if (file.Length > MaxImageSize)
+        {
+            return BadRequest(new ErrorResponse { Error = "Файл завеликий: максимум 5 МБ" });
+        }
+
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!AllowedExtensions.Contains(extension))
+        {
+            return BadRequest(new ErrorResponse
+            {
+                Error = "Дозволені формати: JPG, PNG, GIF, WEBP"
+            });
+        }
+
+        await using var stream = file.OpenReadStream();
+        var category = await _service.SetImageAsync(id, stream, file.FileName);
         if (category == null)
         {
             return NotFound(new ErrorResponse

@@ -18,6 +18,7 @@ builder.Services.AddScoped<TokenService>();
 builder.Services.AddSingleton<OrderStore>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
+builder.Services.AddSingleton<IImageStorage, LocalImageStorage>();
 builder.Services.AddAutoMapper(typeof(Program));
 
 builder.Services.AddEndpointsApiExplorer();

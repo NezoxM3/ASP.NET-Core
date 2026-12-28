@@ -50,6 +50,7 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Category>(e =>
         {
             e.Property(c => c.Name).IsRequired().HasMaxLength(100);
+            e.Property(c => c.ImagePath).HasMaxLength(300);
             e.Property(c => c.CreatedAt).HasConversion(utc);
             e.Property(c => c.UpdatedAt).HasConversion(utc);
         });
