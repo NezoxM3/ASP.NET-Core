@@ -1,5 +1,7 @@
+using FluentValidation;
 using MessagesApi.Models;
 using MessagesApi.Services;
+using MessagesApi.Validators;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MessagesApi.Controllers;
@@ -9,15 +11,18 @@ namespace MessagesApi.Controllers;
 [Produces("application/json")]
 public class CategoriesController : ControllerBase
 {
-    private static readonly string[] AllowedExtensions = { ".jpg", ".jpeg", ".png", ".gif", ".webp" };
-
-    private const long MaxImageSize = 5 * 1024 * 1024;
-
     private readonly ICategoryService _service;
+    private readonly IValidator<CategoryRequest> _validator;
+    private readonly IValidator<CategoryImageRequest> _imageValidator;
 
-    public CategoriesController(ICategoryService service)
+    public CategoriesController(
+        ICategoryService service,
+        IValidator<CategoryRequest> validator,
+        IValidator<CategoryImageRequest> imageValidator)
     {
         _service = service;
+        _validator = validator;
+        _imageValidator = imageValidator;
     }
 
     [HttpGet]
@@ -53,6 +58,12 @@ public class CategoriesController : ControllerBase
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<Category>> Create([FromBody] CategoryRequest request)
     {
+        var validation = await _validator.ValidateAsync(request);
+        if (!validation.IsValid)
+        {
+            return ValidationProblem(validation.ToProblemDetails());
+        }
+
         var category = await _service.CreateAsync(request.Name);
         return CreatedAtAction(nameof(GetById), new { id = category.Id }, category);
     }
@@ -65,6 +76,12 @@ public class CategoriesController : ControllerBase
     public async Task<ActionResult<Category>> Update(
         [FromRoute] int id, [FromBody] CategoryRequest request)
     {
+        var validation = await _validator.ValidateAsync(request);
+        if (!validation.IsValid)
+        {
+            return ValidationProblem(validation.ToProblemDetails());
+        }
+
         var category = await _service.UpdateAsync(id, request.Name);
         if (category == null)
         {
@@ -79,30 +96,18 @@ public class CategoriesController : ControllerBase
     [HttpPost("{id:int}/image")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(Category), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<Category>> SetImage(
-        [FromRoute] int id, [FromForm] IFormFile? file)
+        [FromRoute] int id, [FromForm] CategoryImageRequest request)
     {
-        if (file == null || file.Length == 0)
+        var validation = await _imageValidator.ValidateAsync(request);
+        if (!validation.IsValid)
         {
-            return BadRequest(new ErrorResponse { Error = "Оберіть файл зображення" });
+            return ValidationProblem(validation.ToProblemDetails());
         }
 
-        if (file.Length > MaxImageSize)
-        {
-            return BadRequest(new ErrorResponse { Error = "Файл завеликий: максимум 5 МБ" });
-        }
-
-        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
-        if (!AllowedExtensions.Contains(extension))
-        {
-            return BadRequest(new ErrorResponse
-            {
-                Error = "Дозволені формати: JPG, PNG, GIF, WEBP"
-            });
-        }
-
+        var file = request.File!;
         await using var stream = file.OpenReadStream();
         var category = await _service.SetImageAsync(id, stream, file.FileName);
         if (category == null)

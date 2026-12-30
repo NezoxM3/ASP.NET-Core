@@ -1,6 +1,8 @@
 using AutoMapper;
+using FluentValidation;
 using MessagesApi.Models;
 using MessagesApi.Services;
+using MessagesApi.Validators;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MessagesApi.Controllers;
@@ -12,11 +14,19 @@ public class OrdersController : ControllerBase
 {
     private readonly OrderStore _store;
     private readonly IMapper _mapper;
+    private readonly IValidator<CreateOrderDto> _createValidator;
+    private readonly IValidator<UpdateOrderQuantityDto> _quantityValidator;
 
-    public OrdersController(OrderStore store, IMapper mapper)
+    public OrdersController(
+        OrderStore store,
+        IMapper mapper,
+        IValidator<CreateOrderDto> createValidator,
+        IValidator<UpdateOrderQuantityDto> quantityValidator)
     {
         _store = store;
         _mapper = mapper;
+        _createValidator = createValidator;
+        _quantityValidator = quantityValidator;
     }
 
     [HttpGet]
@@ -32,6 +42,12 @@ public class OrdersController : ControllerBase
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public ActionResult<OrderResponseDto> Create([FromBody] CreateOrderDto request)
     {
+        var validation = _createValidator.Validate(request);
+        if (!validation.IsValid)
+        {
+            return ValidationProblem(validation.ToProblemDetails());
+        }
+
         var order = _store.Add(_mapper.Map<Order>(request));
         return StatusCode(StatusCodes.Status201Created,
             _mapper.Map<OrderResponseDto>(order));
@@ -45,6 +61,12 @@ public class OrdersController : ControllerBase
     public ActionResult<OrderResponseDto> UpdateQuantity(
         [FromRoute] int id, [FromBody] UpdateOrderQuantityDto request)
     {
+        var validation = _quantityValidator.Validate(request);
+        if (!validation.IsValid)
+        {
+            return ValidationProblem(validation.ToProblemDetails());
+        }
+
         var order = _store.GetById(id);
         if (order == null)
         {

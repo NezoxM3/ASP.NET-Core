@@ -1,5 +1,7 @@
+using FluentValidation;
 using MessagesApi.Models;
 using MessagesApi.Services;
+using MessagesApi.Validators;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MessagesApi.Controllers;
@@ -10,10 +12,12 @@ namespace MessagesApi.Controllers;
 public class MessagesController : ControllerBase
 {
     private readonly MessageStore _store;
+    private readonly IValidator<NewMessageRequest> _validator;
 
-    public MessagesController(MessageStore store)
+    public MessagesController(MessageStore store, IValidator<NewMessageRequest> validator)
     {
         _store = store;
+        _validator = validator;
     }
 
     [HttpGet]
@@ -63,6 +67,12 @@ public class MessagesController : ControllerBase
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
     public ActionResult<Message> Create([FromBody] NewMessageRequest request)
     {
+        var validation = _validator.Validate(request);
+        if (!validation.IsValid)
+        {
+            return ValidationProblem(validation.ToProblemDetails());
+        }
+
         var message = _store.Add(
             SenderStore.Normalize(request.From), request.Text.Trim());
         return CreatedAtAction(nameof(GetById), new { id = message.Id }, message);
