@@ -1,7 +1,6 @@
 using FluentValidation;
 using MessagesApi.Models;
 using MessagesApi.Services;
-using MessagesApi.Validators;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MessagesApi.Controllers;
@@ -13,28 +12,29 @@ public class AuthController : ControllerBase
 {
     private readonly SenderStore _senders;
     private readonly TokenService _tokens;
-    private readonly IValidator<AuthRequest> _validator;
+    private readonly IValidator<UserRegisterRequest> _registerValidator;
+    private readonly IValidator<AuthRequest> _loginValidator;
 
     public AuthController(
-        SenderStore senders, TokenService tokens, IValidator<AuthRequest> validator)
+        SenderStore senders,
+        TokenService tokens,
+        IValidator<UserRegisterRequest> registerValidator,
+        IValidator<AuthRequest> loginValidator)
     {
         _senders = senders;
         _tokens = tokens;
-        _validator = validator;
+        _registerValidator = registerValidator;
+        _loginValidator = loginValidator;
     }
 
     [HttpPost("register")]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiError), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status409Conflict)]
-    public ActionResult<AuthResponse> Register([FromBody] AuthRequest request)
+    public ActionResult<AuthResponse> Register([FromBody] UserRegisterRequest request)
     {
-        var validation = _validator.Validate(request);
-        if (!validation.IsValid)
-        {
-            return ValidationProblem(validation.ToProblemDetails());
-        }
+        _registerValidator.ValidateAndThrow(request);
 
         if (!_senders.Register(request.Email, request.Password))
         {
@@ -51,15 +51,11 @@ public class AuthController : ControllerBase
     [HttpPost("token")]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(AuthResponse), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiError), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     public ActionResult<AuthResponse> GetToken([FromBody] AuthRequest request)
     {
-        var validation = _validator.Validate(request);
-        if (!validation.IsValid)
-        {
-            return ValidationProblem(validation.ToProblemDetails());
-        }
+        _loginValidator.ValidateAndThrow(request);
 
         if (!_senders.Validate(request.Email, request.Password))
         {

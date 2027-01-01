@@ -98,8 +98,9 @@
       const body = await res.json();
       if (body.error) return body.error;
       if (body.errors) return Object.values(body.errors).flat().join(' ');
+      if (body.message) return body.message;
       if (body.title) return body.title;
-    } catch {}
+    } catch { /* тіло не JSON */ }
     return 'Помилка ' + res.status;
   }
 

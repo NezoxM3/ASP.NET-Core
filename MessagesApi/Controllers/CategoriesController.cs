@@ -1,7 +1,6 @@
 using FluentValidation;
 using MessagesApi.Models;
 using MessagesApi.Services;
-using MessagesApi.Validators;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MessagesApi.Controllers;
@@ -55,14 +54,10 @@ public class CategoriesController : ControllerBase
     [HttpPost]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(Category), StatusCodes.Status201Created)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiError), StatusCodes.Status400BadRequest)]
     public async Task<ActionResult<Category>> Create([FromBody] CategoryRequest request)
     {
-        var validation = await _validator.ValidateAsync(request);
-        if (!validation.IsValid)
-        {
-            return ValidationProblem(validation.ToProblemDetails());
-        }
+        await _validator.ValidateAndThrowAsync(request);
 
         var category = await _service.CreateAsync(request.Name);
         return CreatedAtAction(nameof(GetById), new { id = category.Id }, category);
@@ -71,16 +66,12 @@ public class CategoriesController : ControllerBase
     [HttpPut("{id:int}")]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(Category), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiError), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<Category>> Update(
         [FromRoute] int id, [FromBody] CategoryRequest request)
     {
-        var validation = await _validator.ValidateAsync(request);
-        if (!validation.IsValid)
-        {
-            return ValidationProblem(validation.ToProblemDetails());
-        }
+        await _validator.ValidateAndThrowAsync(request);
 
         var category = await _service.UpdateAsync(id, request.Name);
         if (category == null)
@@ -96,16 +87,12 @@ public class CategoriesController : ControllerBase
     [HttpPost("{id:int}/image")]
     [Consumes("multipart/form-data")]
     [ProducesResponseType(typeof(Category), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiError), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public async Task<ActionResult<Category>> SetImage(
         [FromRoute] int id, [FromForm] CategoryImageRequest request)
     {
-        var validation = await _imageValidator.ValidateAsync(request);
-        if (!validation.IsValid)
-        {
-            return ValidationProblem(validation.ToProblemDetails());
-        }
+        await _imageValidator.ValidateAndThrowAsync(request);
 
         var file = request.File!;
         await using var stream = file.OpenReadStream();

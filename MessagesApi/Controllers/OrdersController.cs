@@ -2,7 +2,6 @@ using AutoMapper;
 using FluentValidation;
 using MessagesApi.Models;
 using MessagesApi.Services;
-using MessagesApi.Validators;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MessagesApi.Controllers;
@@ -39,14 +38,10 @@ public class OrdersController : ControllerBase
     [HttpPost]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(OrderResponseDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiError), StatusCodes.Status400BadRequest)]
     public ActionResult<OrderResponseDto> Create([FromBody] CreateOrderDto request)
     {
-        var validation = _createValidator.Validate(request);
-        if (!validation.IsValid)
-        {
-            return ValidationProblem(validation.ToProblemDetails());
-        }
+        _createValidator.ValidateAndThrow(request);
 
         var order = _store.Add(_mapper.Map<Order>(request));
         return StatusCode(StatusCodes.Status201Created,
@@ -56,16 +51,12 @@ public class OrdersController : ControllerBase
     [HttpPut("{id:int}/quantity")]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(OrderResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiError), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public ActionResult<OrderResponseDto> UpdateQuantity(
         [FromRoute] int id, [FromBody] UpdateOrderQuantityDto request)
     {
-        var validation = _quantityValidator.Validate(request);
-        if (!validation.IsValid)
-        {
-            return ValidationProblem(validation.ToProblemDetails());
-        }
+        _quantityValidator.ValidateAndThrow(request);
 
         var order = _store.GetById(id);
         if (order == null)
@@ -83,7 +74,7 @@ public class OrdersController : ControllerBase
     [HttpPut("{id:int}/status")]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(OrderResponseDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiError), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status404NotFound)]
     public ActionResult<OrderResponseDto> UpdateStatus(
         [FromRoute] int id, [FromBody] UpdateOrderStatusDto request)

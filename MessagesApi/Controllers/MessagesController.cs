@@ -1,7 +1,6 @@
 using FluentValidation;
 using MessagesApi.Models;
 using MessagesApi.Services;
-using MessagesApi.Validators;
 using Microsoft.AspNetCore.Mvc;
 
 namespace MessagesApi.Controllers;
@@ -45,7 +44,7 @@ public class MessagesController : ControllerBase
 
     [HttpGet("by-sender")]
     [ProducesResponseType(typeof(IEnumerable<Message>), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status400BadRequest)]
     public ActionResult<IEnumerable<Message>> GetBySender(
         [FromQuery] string address)
     {
@@ -62,16 +61,12 @@ public class MessagesController : ControllerBase
     [HttpPost]
     [Consumes("application/json")]
     [ProducesResponseType(typeof(Message), StatusCodes.Status201Created)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ApiError), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(ErrorResponse), StatusCodes.Status403Forbidden)]
     public ActionResult<Message> Create([FromBody] NewMessageRequest request)
     {
-        var validation = _validator.Validate(request);
-        if (!validation.IsValid)
-        {
-            return ValidationProblem(validation.ToProblemDetails());
-        }
+        _validator.ValidateAndThrow(request);
 
         var message = _store.Add(
             SenderStore.Normalize(request.From), request.Text.Trim());

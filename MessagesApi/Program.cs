@@ -3,8 +3,10 @@ using AutoMapper;
 using FluentValidation;
 using MessagesApi.Data;
 using MessagesApi.Middleware;
+using MessagesApi.Models;
 using MessagesApi.Repositories;
 using MessagesApi.Services;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 
@@ -15,6 +17,30 @@ builder.Services.AddControllers(options =>
     options.SuppressImplicitRequiredAttributeForNonNullableReferenceTypes = true;
 });
 builder.Services.AddValidatorsFromAssemblyContaining<Program>();
+
+builder.Services.Configure<ApiBehaviorOptions>(options =>
+{
+    options.InvalidModelStateResponseFactory = context =>
+    {
+        var errors = context.ModelState
+            .Where(e => e.Value != null && e.Value.Errors.Count > 0)
+            .ToDictionary(
+                e => e.Key,
+                e => e.Value!.Errors
+                    .Select(x => string.IsNullOrEmpty(x.ErrorMessage)
+                        ? "Некоректне значення"
+                        : x.ErrorMessage)
+                    .ToArray());
+
+        return new BadRequestObjectResult(new ApiError
+        {
+            StatusCode = StatusCodes.Status400BadRequest,
+            Message = "Помилка валідації",
+            Errors = errors,
+            TraceId = context.HttpContext.TraceIdentifier
+        });
+    };
+});
 builder.Services.AddSingleton<MessageStore>();
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
@@ -70,6 +96,8 @@ using (var scope = app.Services.CreateScope())
     scope.ServiceProvider.GetRequiredService<IMapper>()
         .ConfigurationProvider.AssertConfigurationIsValid();
 }
+
+app.UseMiddleware<ExceptionHandlingMiddleware>();
 
 app.UseSwagger();
 app.UseSwaggerUI();
